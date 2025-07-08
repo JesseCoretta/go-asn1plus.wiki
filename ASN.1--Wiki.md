@@ -29,11 +29,11 @@ So I picked up every ITU-T X.Series 68N/69N document I could find and I began im
 I'm not crazy. <sub>Í̶͙͓́'̸̨̘̃̓m̶̻̓ ̸̱̂̀ͅ<sup>N̸͍̔Ó̵̳T̶̛͆ͅ</sup> ̶̜̰̍c̶̞̰͑r̸̰͇͝â̸̻͍z̷͉͂ȳ̶̺̭̌.</sub> 
 <sub>I'm not crazy</sub>I AM NOT.
 
-### Type System
+## Type System
 
 The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for native Go types.
 
-#### Adapters
+### Adapters
 
 Adapters serve to bind defined types with Go native types, such as with `ObjectIdentifier` and `string`. This means that a SEQUENCE, such as:
 
@@ -69,7 +69,7 @@ The encoder sees the string encoding flag "`printable`" and defers to the mechan
 
 Only a few combinations of native Go types and _ASN.1+_ primitives have been registered. Users wanting unusual or non-standard registrations (e.g.: `[]rune`) may register such configurations at their own discretion using the `RegisterAdapter` generic function.
 
-#### Type Definition
+### Type Definition
 
 Sometimes, it may be desirable to create your own type based on one of the provided ASN.1 primitives, e.g.:
 
@@ -89,7 +89,7 @@ Keeping with the above example, registration is as easy as:
 
 The "tag" input variable is an `int` which represents the ASN.1 type tag (for example, 12 for `UTF8String`). When used, the newly registered type will bear that tag during all codec operations.
 
-### Constraints System
+## Constraints System
 
 _ASN.1+_ implements a powerful constraints system, allowing the constraining of values in a wide variety of contexts. The system is extensible and largely closure-based, allowing limitless control by the user in terms of locking down the acceptance of values to extremely narrow qualifications.
 
@@ -155,7 +155,7 @@ invalid: size 4 is out of bounds [5, 10]
 
 Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations.
 
-### Codec Operations
+## Codec Operations
 
 Encoding and decoding of data in _ASN.1+_ is easy.
 
@@ -197,7 +197,7 @@ pdu.Dump(&bld)
 fmt.Printf("%s\n", bld.String())
 ```
 
-### Choice
+## Choice
 
 The _ASN.1+_ package offers a slick ASN.1 CHOICE implementation that is easy to use.
 
@@ -368,7 +368,7 @@ ch.Register((*Filter)(nil), FilterApproximate{},     o.SetTag(8))
 ch.Register((*Filter)(nil), FilterExtensibleMatch{}, o.SetTag(9))
 ```
 
-### Value Defaults
+## Value Defaults
 
 The `encoding/asn1` package only allows the most basic defaults, such as BOOLEAN or INTEGER. _ASN.1+_, on the otherhand, supports any default desired, even something constructed like a SEQUENCE.
 
