@@ -201,9 +201,9 @@ fmt.Printf("%s\n", bld.String())
 
 ### Choice
 
-The _ASN.1+_ package implements a slick ASN.1 CHOICE implementation.
+The _ASN.1+_ package offers a slick ASN.1 CHOICE implementation that is easy to use.
 
-First, there is a basic interface wrapper type known simply as `Choice`.
+First, there is a basic interface wrapper type known simply as `Choice` which encapsulates an `any`.
 
 ```
 type Choice interface {
