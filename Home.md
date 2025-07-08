@@ -89,7 +89,7 @@ The alias registration system in _ASN.1+_ stores every registered `Primitive` ty
 Keeping with the above example, registration is as easy as:
 
 ```
-	RegisterText[MyString](tag, nil, nil, nil, nil) // nil values are options we did not use
+RegisterText[MyString](tag, nil, nil, nil, nil) // nil values are options we did not use
 ```
 
 The "tag" input variable is an `int` which represents the ASN.1 type tag (for example, 12 for `UTF8String`). When used, the newly registered type will bear that tag during all codec operations.
@@ -163,38 +163,38 @@ Constraints can also be used during type alias registration, and will result in 
 But wait, there's more! Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
 
 ```
-        // Prohibit use of any digit characters
-        digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
-                func(o OctetString) (err error) {
-                        for i := 0; i < len(o); i++ {
-                                if '0' <= rune(o[i]) && rune(o[i]) <= '9' {
-                                        err = fmt.Errorf("Constraint violation: policy prohibits digits")
-                                        break
-                                }
+// Prohibit use of any digit characters
+digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
+        func(o OctetString) (err error) {
+                for i := 0; i < len(o); i++ {
+                        if '0' <= rune(o[i]) && rune(o[i]) <= '9' {
+                                err = fmt.Errorf("Constraint violation: policy prohibits digits")
+                                break
                         }
-                        return
-                })
+                }
+                return
+        })
 
-        // Prohibit any lower-case ASCII letters
-        caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
-                func(o OctetString) (err error) {
-                        for i := 0; i < len(o); i++ {
-                                if 'a' <= rune(o[i]) && rune(o[i]) <= 'z' {
-                                        err = fmt.Errorf("Constraint violation: policy prohibits lower-case ASCII")
-                                        break
-                                }
+// Prohibit any lower-case ASCII letters
+caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
+        func(o OctetString) (err error) {
+                for i := 0; i < len(o); i++ {
+                        if 'a' <= rune(o[i]) && rune(o[i]) <= 'z' {
+                                err = fmt.Errorf("Constraint violation: policy prohibits lower-case ASCII")
+                                break
                         }
-                        return
-                })
+                }
+                return
+        })
 ```
 
 What one can do is register the above constraints in a single group. Here, we call it "`octetStringConstraints`":
 
 ```
-        RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetString]{
-                digitConstraint,
-                caseConstraint,
-        })
+RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetString]{
+        digitConstraint,
+        caseConstraint,
+})
 ```
 
 Now we can define our SEQUENCE which utilizes the Constraint:
@@ -206,7 +206,7 @@ type MySequence struct {
 }
 ```
 
-Subsequent codec operations involving this type will constrain the "Badge" field value to the specifications set forth by the `digitConstraint` and `caseConstraint` closures.
+Subsequent codec operations involving this type will constrain the "Badge" field value to the specifications set forth by the `digitConstraint` and `caseConstraint` closures (and in that order).
 
 
 ## Codec Operations
