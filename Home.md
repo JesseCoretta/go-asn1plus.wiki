@@ -160,6 +160,55 @@ invalid: size 4 is out of bounds [5, 10]
 
 Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations.
 
+But wait, there's more! Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
+
+```
+        // Prohibit use of any digit characters
+        digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
+                func(o OctetString) (err error) {
+                        for i := 0; i < len(o); i++ {
+                                if '0' <= rune(o[i]) && rune(o[i]) <= '9' {
+                                        err = fmt.Errorf("Constraint violation: policy prohibits digits")
+                                        break
+                                }
+                        }
+                        return
+                })
+
+        // Prohibit any lower-case ASCII letters
+        caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
+                func(o OctetString) (err error) {
+                        for i := 0; i < len(o); i++ {
+                                if 'a' <= rune(o[i]) && rune(o[i]) <= 'z' {
+                                        err = fmt.Errorf("Constraint violation: policy prohibits lower-case ASCII")
+                                        break
+                                }
+                        }
+                        return
+                })
+```
+
+What one can do is register the above constraints in a single group. Here, we call it "`octetStringConstraints`":
+
+```
+        RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetString]{
+                digitConstraint,
+                caseConstraint,
+        })
+```
+
+Now we can define our SEQUENCE which utilizes the Constraint:
+
+```
+type MySequence struct {
+        Name  PrintableString
+        Badge OctetString `asn1:"constraint:octetStringConstraints"`
+}
+```
+
+Subsequent codec operations involving this type will constrain the "Badge" field value to the specifications set forth by the `digitConstraint` and `caseConstraint` closures.
+
+
 ## Codec Operations
 
 Encoding and decoding of data in _ASN.1+_ is easy.
