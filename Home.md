@@ -1,0 +1,416 @@
+# ASN.1+ Wiki
+
+[![Under Construction](https://img.shields.io/badge/warning-under%20construction-orange.svg?cacheSeconds=86400)](#)
+
+Welcome. This section of the repository is focused on providing a clear and sensible overview of the Go `asn1plus` package (henceforth referred to as _ASN.1+_ in this document).
+
+## About ASN.1+
+
+### Highlights
+
+ - Performant encoding/decoding
+ - Unbelievably flexible and accommodating type system
+ - Full ASN.1 primitive implementation
+ - SEQUENCE (struct) and SET (slice) support
+ - Dirt simple to use
+ - Includes many meaningful examples and plenty of reference material
+
+### Why did you do this? Are you insane?
+
+That all depends upon who you ask, really. But seriously, hear me out:
+
+I have long since been disappointed at the ASN.1 offerings in the Go community. Its true, the `crypto` package has some underlying ASN.1 that is well-maintained, and of course we have the standard "`encoding/asn1`" package in the standard library.  But these are very narrow in focus, and don't really aim to implement ITU-T X.680 (et al) as a whole.  Even worse, the Go developer team has essentially disavowed ownership of the "`encoding/asn1`" package, meaning no new features will ever be added.
+
+Branching out into the 3rd party arena was a real trip. I found a few ASN.1 packages, all of which were archived and -- again -- too narrow in focus. Some were badly designed (e.g.: excessive use of `fmt` for tasks that would have been better suited for `strconv`).
+
+Interestingly, one package in particular ("logicalis/asn1") was actually on one of Google's GoDoc servers and was _somehow_ modified in a malicious manner. When the documented "main example" was copied and executed by an unsuspecting individual, the code resulted in the transmission of ones `$ENV` variables to a Russian host (disclaimer: I reported this to Go's security team, they promptly found and eliminated the malicious package).  So, "logicalis/asn1" was out. Not sure if the author had anything to do with it, but I was still weary of continuing. More to the point, like the others, it didn't do what I needed.
+
+So I picked up every ITU-T X.Series 68N/69N document I could find and I began implementing as much as I possibly could. And then _ASN.1+_ was born.
+
+<sup>I'm not crazy</sup>
+I'm not crazy. <sub>Í̶͙͓́'̸̨̘̃̓m̶̻̓ ̸̱̂̀ͅ<sup>N̸͍̔Ó̵̳T̶̛͆ͅ</sup> ̶̜̰̍c̶̞̰͑r̸̰͇͝â̸̻͍z̷͉͂ȳ̶̺̭̌.</sub> 
+<sub>I'm not crazy</sub>I AM NOT.
+
+### Type System
+
+The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for native Go types.
+
+#### Adapters
+
+Adapters serve to bind defined types with Go native types, such as with `ObjectIdentifier` and `string`. This means that a SEQUENCE, such as:
+
+```
+type Sequence struct {
+	Field0 string
+	Field1 int
+}
+```
+
+... can (and will) be treated the same as:
+
+
+```
+type Sequence struct {
+	Field0 UTF8String
+	Field1 Integer
+}
+```
+
+The phrase "treated the same" means they will produce identical encodings and unmarshal (decode) in identical fashion.
+
+Struct tags are critical for situations in which the assumed default for a type is not the desired type. In the first example, "Field0" is a string -- without tagged instructions, the compiler defers to the default "`utf8`" encoding. If, for instance, "`PrintableString`" was the desired encoding, the type definition would be rewritten as:
+
+```
+type Sequence struct {
+	Field0 string `asn1:"printable"`
+	Field1 int
+}
+```
+
+The encoder sees the string encoding flag "`printable`" and defers to the mechanics implemented for the `PrintableString` type.
+
+Only a few combinations of native Go types and _ASN.1+_ primitives have been registered. Users wanting unusual or non-standard registrations (e.g.: `[]rune`) may register such configurations at their own discretion using the `RegisterAdapter` generic function.
+
+#### Type Definition
+
+Sometimes, it may be desirable to create your own type based on one of the provided ASN.1 primitives, e.g.:
+
+```
+type MyString UTF8String
+```
+
+Naturally `MyString` can be extended with methods as needed, and will be visible during type assertion. The only downside is that one must re-implement (wrap) all of the methods which the original base type extended.
+
+The alias registration system in _ASN.1+_ stores every registered `Primitive` type -- along with optional components such as custom codecs and constraints -- in an underlying index. This index is consulted during codec operations, allowing use of this custom type no differently than with the package-included types.
+
+Keeping with the above example, registration is as easy as:
+
+```
+	RegisterText[MyString](tag, nil, nil, nil, nil) // nil values are options we did not use
+```
+
+The "tag" input variable is an `int` which represents the ASN.1 type tag (for example, 12 for `UTF8String`). When used, the newly registered type will bear that tag during all codec operations.
+
+### Constraints System
+
+_ASN.1+_ implements a powerful constraints system, allowing the constraining of values in a wide variety of contexts. The system is extensible and largely closure-based, allowing limitless control by the user in terms of locking down the acceptance of values to extremely narrow qualifications.
+
+Each type constructor in the _ASN.1+_ package -- for example `NewOctetString` -- allows the inclusion of constraint functions which match the signature:
+
+```
+type Constraint[T any] func(T) error
+```
+
+For example:
+
+```
+var octetStringConstraint Constraint[OctetString] = func(o OctetString) (err error) {
+	for i := 0; i < len([]rune(string(o))); i++ {
+		// ... your code here ... //
+		// error on bad unicode characters, etc...
+	}
+
+	return
+}
+
+oct, err := NewOctetString(myValue, octetStringConstraint, ... others if needed ...)
+...
+```
+
+Constraints can also be used in an ad-hoc manner. For instance:
+
+```
+// Define bounds for the size: between 5 and 10.
+min, _ := NewInteger(5)
+max, _ := NewInteger(10)
+
+// Create a SizeConstraint for any Lengthy type.
+sizeConstraint := SizeConstraint[Lengthy](min, max)
+
+// Lift that constraint so it applies to OctetString.
+// The conversion simply treats an OctetString as a Lengthy (since it implements Len()).
+liftedConstraint := LiftConstraint(func(o OctetString) Lengthy { return o }, sizeConstraint)
+
+// Create two OctetStrings.
+valid := OctetString("123456") // length 6, valid.
+invalid := OctetString("1234") // length 4, invalid.
+
+// Validate the valid value.
+if err := liftedConstraint(valid); err != nil {
+	fmt.Println("valid:", err)
+} else {
+	fmt.Println("valid: ok")
+}
+
+// Validate the invalid value.
+if err := liftedConstraint(invalid); err != nil {
+	fmt.Println("invalid:", err)
+} else {
+	fmt.Println("invalid: ok")
+}
+
+Output:
+
+valid: ok
+invalid: size 4 is out of bounds [5, 10]
+```
+
+Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations.
+
+### Codec Operations
+
+Encoding and decoding of data in _ASN.1+_ is easy.
+
+```
+pdu, err := Marshal(someVar, With(DER)) // Distinguished Encoding Rules
+...
+
+var dest whateverType
+err = Unmarshal(pdu, &dest)
+...
+```
+
+In certain cases, it may be desirable to encode a value under certain specifications. For example, often it is necessary to use the `APPLICATION` ASN.1 class instead of the default `UNIVERSAL`:
+
+```
+opts := &Options{}
+opts.SetClass(ClassApplication)
+
+pdu, err := Marshal(someVar, With(DER, opts)) // Distinguished Encoding Rules w/ options
+...
+
+var dest whateverType
+err = Unmarshal(pdu, &dest, opts)
+...
+```
+
+Following the encoding process -- and ostensibly prior to decoding -- users may examine the hexadecimal ASN.1 bytes found within the `PDU`:
+
+```
+fmt.Printf("%s Packet hex: %s\n", pdu.Type(), pdu.Hex())
+DER Packet hex: 0A 08 AB1BC7163FAE8810BD0EFEE01
+```
+
+For a more in-depth look, one may prepare an `io.Writer`, feed the pointer to a call of `pdu.Dump`, then read the `io.Writer`:
+
+```
+var bld strings.Builder // or bytes.Buffer, et al...
+pdu.Dump(&bld)
+fmt.Printf("%s\n", bld.String())
+```
+
+### Choice
+
+The _ASN.1+_ package implements a slick ASN.1 CHOICE implementation.
+
+First, there is a basic interface wrapper type known simply as `Choice`.
+
+```
+type Choice interface {
+	Value() any
+}
+```
+
+Instances of this type can be created using the `NewChoices` package-level function. An optional context specific tag, e.g.: `[3]`, can be passed as an integer when the set of `Choices` in question contains more than one alternative of a single type (which would otherwise result in ambiguous selection issues).
+
+```
+ch := NewChoice(OctetString("hello")) // no context tagging
+ch := NewChoice(OctetString("hello"), 3) // context tag [3]
+```
+
+The `Choice` type is intended to be present anywhere an ASN.1 CHOICE is to be made. For example, as a SEQUENCE (struct) field:
+
+```
+type MySequence struct {
+	Field0 OctetString
+	Field1 Choice `asn1:"choices:myChoices"`
+}
+```
+
+The `choices:myChoices` struct tag parameter indicates the name of the `Choices` instance to read. This is where the `Choices` (plural) type comes into play.
+
+In most languages, a value of ASN.1 CHOICE merely holds the chosen alternative. Normally the list of available choices -- or, alternatives -- are a separate object that must be referenced. This is the case with _ASN.1+_ as well. The `Choices` type serves as a purpose-specific list of ASN.1 CHOICE alternatives -- that is, a list of allowed type/tag combinations from which a selection may be made.
+
+Consider the above `MySequence` example. "Field1" expects a `Choice`, and that `Choice` must honor the possible alternatives described within the "myChoices" `Choices` instance.
+
+To create that `Choices` instance, one uses the `Choices.Register` method likely within an `init()` definition:
+
+```
+ch := NewChoices()
+// A simple Choices instance with no duplicate types
+ch.Register(nil, Real{})
+ch.Register(nil, ObjectIdentifier{})
+ch.Register(nil, Integer{})
+ch.Register(nil, Null{})
+
+// Don't forget to register the choices globally
+RegisterChoices("myChoices", ch) // case is not significant
+```
+
+After this point, it is not necessary to keep the original `Choices` instance. It can be retrieved via the `GetChoices` package-level function if needed. `Choices` may also be unregistered using the `UnregisterChoices` package-level function.
+
+Given the above `MySequence` example, lets assume an `ObjectIdentifier` was selected:
+
+```
+// Transmitter code
+
+oid, _ := NewObjectIdentifier(1,3,6,1,4,1,56521)
+my := MySequence{OctetString("hello"), NewChoice(oid)}
+pdu, err := Marshal(my, With(BER))
+if err != nil { panic(err) }
+
+// Receiver code (this requires the receiver
+// knows about the available choices)
+
+var dest MySequence
+err := Unmarshal(pdu)
+if err != nil { panic(err) }
+```
+
+The receiver instance of `MySequence` should contain the same values as those that were originally sent by the transmitter.
+
+But how will this work in cases where, for example, more than one choice alternative is the same type? For example, `EmbeddedPDV`:
+
+```
+        EmbeddedPDV ::= [UNIVERSAL 11] IMPLICIT SEQUENCE {
+        identification CHOICE {
+          syntaxes SEQUENCE {
+            abstract OBJECT IDENTIFIER,
+                 transfer OBJECT IDENTIFIER }
+                 syntax OBJECT IDENTIFIER		-- OID
+                 presentation-context-id INTEGER
+                 context-negotiation SEQUENCE {
+                        presentation-context-id INTEGER,
+                        transfer-syntax OBJECT IDENTIFIER }
+                 transfer-syntax OBJECT IDENTIFIER	-- another OID
+                 fixed NULL
+          },
+```
+
+Its quite simple -- they should be context tagged during registration:
+
+```
+ch := NewChoices()
+o := &Options{}
+ch.Register(nil, Syntaxes{}, 		o.SetTag(0))
+ch.Register(nil, Syntax{}, 		o.SetTag(1))
+ch.Register(nil, Integer{}, 		o.SetTag(2))
+ch.Register(nil, ContextNegotiation{},	o.SetTag(3))
+ch.Register(nil, TransferSyntax{}, 	o.SetTag(4))
+ch.Register(nil, Null{}, 		o.SetTag(5))
+
+// Don't forget to register the choices globally
+RegisterChoices("identification", ch)
+```
+
+And, as you might expect, the `EmbeddedPDV` definition includes the list of choice alternatives:
+
+```
+type EmbeddedPDV struct {
+        Identification      Choice           `asn1:"choices:identification"`
+        DataValueDescriptor ObjectDescriptor `asn1:"optional"`
+        DataValue           OctetString
+}
+```
+
+But what if the `Choice` is an interface? Consider an implementation of RFC4515 (LDAP Search Filters):
+
+```
+type Filter interface {
+	// ... common methods ...
+}
+
+type FilterAnd []Filter
+type FilterOr []Filter
+type FilterNot struct { Filter }
+type FilterAVA struct {
+        Desc  AttributeDescription
+        Value AssertionValue
+}
+
+type FilterEqualityMatch FilterAVA
+type FilterGreaterOrEqual FilterAVA
+type FilterLessOrEqual FilterAVA
+type FilterApproximate FilterAVA
+
+type FilterPresent struct {
+	Desc AttributeDescription
+}
+
+type MatchingRuleAssertion struct {
+        MatchingRule MatchingRuleID       `asn1:"tag:1,optional"`
+        Type         AttributeDescription `asn1:"tag:2,optional"`
+        MatchValue   AssertionValue       `asn1:"tag:3"`
+        DNAttributes Boolean              `asn1:"tag:4,default:false"`
+}
+type FilterExtensibleMatch MatchingRuleAssertion
+type FilterSubstrings struct {
+        Type       AttributeDescription
+        Substrings SubstringAssertion
+}
+```
+
+Normally, use of an interface would result in a codec error, given that the package likely has no idea what instances _implement_ the interface.
+
+To solve this problem, we utilize the `Choices.Register` method again, but this type we fill in the first parameter with something other than a bare nil.
+
+```
+ch := NewChoices()
+o := &Options{}
+
+ch.Register((*Filter)(nil), FilterAnd{},             o.SetTag(0))
+ch.Register((*Filter)(nil), FilterOr{},              o.SetTag(1))
+ch.Register((*Filter)(nil), FilterNot{},             o.SetTag(2))
+ch.Register((*Filter)(nil), FilterEqualityMatch{},   o.SetTag(3))
+ch.Register((*Filter)(nil), FilterSubstrings{},      o.SetTag(4))
+ch.Register((*Filter)(nil), FilterGreaterThan{},     o.SetTag(5))
+ch.Register((*Filter)(nil), FilterLessThan{},        o.SetTag(6))
+ch.Register((*Filter)(nil), FilterPresent{},         o.SetTag(7))
+ch.Register((*Filter)(nil), FilterApproximate{},     o.SetTag(8))
+ch.Register((*Filter)(nil), FilterExtensibleMatch{}, o.SetTag(9))
+```
+
+### Value Defaults
+
+The `encoding/asn1` package only allows the most basic defaults, such as BOOLEAN or INTEGER. _ASN.1+_, on the otherhand, supports any default desired, even something constructed like a SEQUENCE.
+
+Similar to the ASN.1 CHOICE system in _ASN.1+_, the defaults system is a central name/type associative registry. It is extremely easy to use:
+
+```
+def := PrintableString("this is the default")
+RegisterDefaultValue("myPS", def)
+
+type MySequence struct {
+        Field1 OctetString
+        // IMPORTANT: The DOUBLE COLON (::) causes the registry lookup
+        // rather than the value being taken literally.
+        Field2 PrintableString `asn1:"default::myPS"`
+}
+
+oct := OctetString("test")
+my := MySequence{oct, def}
+
+pdu, err := Marshal(my)
+if err != nil { panic(err) }
+
+fmt.Println(pdu.Hex())
+
+// Output: 30 06 040474657374
+```
+
+Nice and short. The encoder realized that the value present was identical to the default value, therefore it was not encoded and will not consume valuable bandwidth during transmission.
+
+Now let's repeat, but this time with a non-default value.
+
+```
+my.Field2 = PrintableString("not a default")
+pdu, err := Marshal(my)
+if err != nil { panic(err) }
+
+fmt.Println(pdu.Hex())
+
+// Output: 30 15 040474657374130D6E6F7420612064656661756C74
+```
+Significantly larger, proving that the non-default value was recognized as such and encoded normally.
+
+When decoded, the default value will be placed in the destination instance as if it were present in the wire bytes originally.
