@@ -19,13 +19,16 @@ Welcome. This section of the repository is focused on providing a clear and sens
 
 That all depends upon who you ask, really. But seriously, hear me out:
 
-I have long since been disappointed at the ASN.1 offerings in the Go community. Its true, the `crypto` package has some underlying ASN.1 that is well-maintained, and of course we have the standard "`encoding/asn1`" package in the standard library.  But these are very narrow in focus, and don't really aim to implement ITU-T X.680 (et al) as a whole.  Even worse, the Go developer team has essentially disavowed ownership of the "`encoding/asn1`" package, meaning no new features will ever be added.
+I have long since been disappointed at the ASN.1 offerings in the Go community. Its true, the `crypto` package has some underlying ASN.1 that is well-maintained, and of course we have the "`encoding/asn1`" package in the standard library.  But these are very narrow in focus, and don't really aim to implement ITU-T X.680 (et al) as a whole.  Even worse, the Go developer team has essentially disavowed ownership of the "`encoding/asn1`" package, meaning no new features will ever be added.
 
 Branching out into the 3rd party arena was a real trip. I found a few ASN.1 packages, all of which were archived and -- again -- too narrow in focus. Some were badly designed (e.g.: excessive use of `fmt` for tasks that would have been better suited for `strconv`).
 
-Interestingly, one package in particular ("logicalis/asn1") was actually on one of Google's GoDoc servers and was _somehow_ modified in a malicious manner. When the documented "main example" was copied and executed by an unsuspecting individual, the code resulted in the transmission of ones `$ENV` variables to a Russian host (disclaimer: I reported this to Go's security team, they promptly found and eliminated the malicious package).  So, "logicalis/asn1" was out. Not sure if the author had anything to do with it, but I was still weary of continuing. More to the point, like the others, it didn't do what I needed.
+Interestingly, one package in particular ("`logicalis/asn1`") was actually on one of Google's GoDoc servers and was _somehow_ modified in a malicious manner. When the documented "main example" was copied and executed by an unsuspecting individual, the code resulted in the transmission of ones `$ENV` variables to a Russian host.  So, "`logicalis/asn1`" was out. Not sure if the author had anything to do with it, but I was still weary of continuing. More to the point, like the others, it didn't do what I needed.
 
-So I picked up every ITU-T X.Series 68N/69N document I could find and I began implementing as much as I possibly could. And then _ASN.1+_ was born.
+> [!NOTE]
+> I reported the malicious "`logicalis/asn1`" code to Go's security team, who promptly found and eliminated the malicious package
+
+With no avenues left to explore in Go land, I picked up every ITU-T X.Series 68N/69N document I could find and I began implementing as much as I possibly could. And then _ASN.1+_ was born.
 
 <sup>I'm not crazy</sup>
 I'm not crazy. <sub>Í̶͙͓́'̸̨̘̃̓m̶̻̓ ̸̱̂̀ͅ<sup>N̸͍̔Ó̵̳T̶̛͆ͅ</sup> ̶̜̰̍c̶̞̰͑r̸̰͇͝â̸̻͍z̷͉͂ȳ̶̺̭̌.</sub> 
