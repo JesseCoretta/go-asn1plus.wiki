@@ -393,10 +393,10 @@ Its quite simple -- they should be context tagged during registration:
 ch := NewChoices()
 o := &Options{}
 ch.Register(nil, Syntaxes{}, 		o.SetTag(0))
-ch.Register(nil, Syntax{}, 		o.SetTag(1))
+ch.Register(nil, ObjectIdentifier{},    o.SetTag(1))
 ch.Register(nil, Integer{}, 		o.SetTag(2))
 ch.Register(nil, ContextNegotiation{},	o.SetTag(3))
-ch.Register(nil, TransferSyntax{}, 	o.SetTag(4))
+ch.Register(nil, ObjectIdentifier{}, 	o.SetTag(4))
 ch.Register(nil, Null{}, 		o.SetTag(5))
 
 // Don't forget to register the choices globally
