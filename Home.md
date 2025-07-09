@@ -372,19 +372,19 @@ The receiver instance of `MySequence` should contain the same values as those th
 But how will this work in cases where, for example, more than one choice alternative is the same type? For example, `EmbeddedPDV`:
 
 ```
-        EmbeddedPDV ::= [UNIVERSAL 11] IMPLICIT SEQUENCE {
-        identification CHOICE {
-          syntaxes SEQUENCE {
-            abstract OBJECT IDENTIFIER,
-                 transfer OBJECT IDENTIFIER }
-                 syntax OBJECT IDENTIFIER		-- OID
-                 presentation-context-id INTEGER
-                 context-negotiation SEQUENCE {
-                        presentation-context-id INTEGER,
-                        transfer-syntax OBJECT IDENTIFIER }
-                 transfer-syntax OBJECT IDENTIFIER	-- another OID
-                 fixed NULL
-          },
+EmbeddedPDV ::= [UNIVERSAL 11] IMPLICIT SEQUENCE {
+identification CHOICE {
+    syntaxes SEQUENCE {
+        abstract OBJECT IDENTIFIER,
+            transfer OBJECT IDENTIFIER }
+            syntax OBJECT IDENTIFIER		-- OID
+            presentation-context-id INTEGER
+            context-negotiation SEQUENCE {
+                presentation-context-id INTEGER,
+                transfer-syntax OBJECT IDENTIFIER }
+            transfer-syntax OBJECT IDENTIFIER	-- another OID
+            fixed NULL
+},
 ```
 
 Its quite simple -- they should be context tagged during registration:
