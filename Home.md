@@ -158,9 +158,22 @@ valid: ok
 invalid: size 4 is out of bounds [5, 10]
 ```
 
-Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations.
+Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations. Consider the built-in `UniversalString` registration (see the bottom of `us.go`):
 
-But wait, there's more! Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
+```
+RegisterTextAlias[UniversalString](TagUniversalString,
+        UniversalStringConstraintPhase, // constrain during decoding only
+        universalStringDecoderVerify,   // unrelated
+        decodeUniversalString,          // unrelated
+        encodeUniversalString,          // unrelated
+        UniversalSpec)                  // specification constraint
+```
+
+`UniversalSpec`, and any subsequent constraints that might have otherwise been supplied, will be executed during the decoding phase only.
+
+### Tagged Constraints
+
+Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
 
 ```
 // Prohibit use of any digit characters
@@ -208,6 +221,36 @@ type MySequence struct {
 
 Subsequent codec operations involving this type will constrain the "Badge" field value to the specifications set forth by the `digitConstraint` and `caseConstraint` closures (and in that order).
 
+### Constraint Phasing
+
+Constraints can be limited to only a particular phase of the encoding process. The _ASN.1+_ package defines this practice as "_constraint phasing_". This concept has no bearing on _constructor_ constraints (e.g.: use of one or more constraints with the `NewUTF8String` function), and **only** pertains to the ASN.1 encoding/decoding processes.
+
+Constraint phasing can be useful depending on the nature of trust between two parties in terms of payload validity.  In cases where a particular receiver does not have faith that a sender will send legal data, it may be desirable to employ decoding phase constraints. Conversely, a receiver may have full confidence in the quality of packets dispatched from a sender and, for purely performance reasons, may skip constraints altogether.
+
+The built-in types, such as `UTF8String`, `Real` and `ObjectIdentifier` only execute codec-driven constraints for the decoding (read) half of the journey. Users may wish to execute constraints during encoding operations only, which is possible using any one of the global "Constraint Phase" variables.
+
+For example, for `UTF8String`, set the appropriate phase variable before runtime begins.
+
+```
+UTF8StringConstraintPhase = CodecConstraintEncoding
+//... your Marshal calls ensue ...
+```
+
+> [!NOTE]
+> Changing a global constraint phase variable, such as `UTF8StringConstraintPhase`, _after_ registration will have no effect.
+
+In doing the above, the _decoding_ process shall not execute (potentially costly) constraints.
+
+This behavior is also achievable for SEQUENCE fields in an ad-hoc manner. Consider the following redesign of the above `MySequence` definition:
+
+```
+type MySequence struct {
+        Name  PrintableString
+        Badge OctetString `asn1:"constraint:^octetStringConstraints"`
+}
+```
+
+The circumflex accent (`^`) tells the codec layer to only execute the named constraint during the beginning (encoding) phase. Replace `^` with `$` for the opposite effect. Using neither of these flag characters will result in constraints being applied during both phases. This may or may not be desirable, depending on the scenario.
 
 ## Codec Operations
 
