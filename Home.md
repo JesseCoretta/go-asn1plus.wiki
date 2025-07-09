@@ -89,7 +89,12 @@ The alias registration system in _ASN.1+_ stores every registered `Primitive` ty
 Keeping with the above example, registration is as easy as:
 
 ```
-RegisterText[MyString](tag, nil, nil, nil, nil) // nil values are options we did not use
+RegisterText[MyString](
+   tag, // likely TagUTF8String (12)
+   0,   // User opted for NO codec constraint runs
+   nil, // DecodeVerifier closure (custom decoder verifier, nil performs no special handling)
+   nil, // DecodeOverride closure (custom decoder, nil uses pkg default)
+   nil) // EncodeOverride closure (custom encoder, nil uses pkg default)
 ```
 
 The "tag" input variable is an `int` which represents the ASN.1 type tag (for example, 12 for `UTF8String`). When used, the newly registered type will bear that tag during all codec operations.
