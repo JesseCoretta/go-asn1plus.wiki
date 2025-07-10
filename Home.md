@@ -40,7 +40,28 @@ I'm not crazy. <sub>Í̶͙͓́'̸̨̘̃̓m̶̻̓ ̸̱̂̀ͅ<sup>N̸͍̔Ó̵̳T
 
 ## Type System
 
-The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for "binding to" native Go types.
+The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for "binding to" native Go types. The system also defines useful ASN.1 primitive types, including those known to be obsolete or deprecated.
+
+### Built-in Primitives
+
+Twenty six (26) ASN.1 primitives are implemented in this package, and are ready for immediate use. They are:
+
+| Text               | Number          | Temporal          | Misc.              |
+| :----------------- | :-------------- | :---------------- | :----------------- |
+| `BMPString`        | `Enumerated`    | `Date`            | `BitString`        |
+| `GeneralString`*   | `Integer`       | `Time`            | `Boolean`          |
+| `GraphicString`*   | `Real`          | `DateTime`        | `Duration`         |
+| `IA5String`        |                 | `TimeOfDay`       | `ObjectDescriptor` |
+| `NumericString`    |                 | `GeneralizedTime` | `ObjectIdentifier` |
+| `OctetString`      |                 | `UTCTime`*        | `RelativeOID`      |
+| `PrintableString`  |                 |                   |                    |
+| `T61String`*       |                 |                   |                    |
+| `UniversalString`  |                 |                   |                    |
+| `UTF8String`       |                 |                   |                    |
+| `VideotexString`*  |                 |                   |                    |
+| `VisibleString`    |                 |                   |                    |
+
+*<sup> - deprecated/obsolete</sup>
 
 ### Adapters
 
@@ -75,6 +96,8 @@ type Sequence struct {
 ```
 
 The encoder sees the string encoding flag "`printable`" and defers to the mechanics implemented for the `PrintableString` type.
+
+Using adapters is an ideal option for users who wish "to keep it simple" but do not need to extend any custom types with methods.
 
 A few dozen combinations of native Go types and _ASN.1+_ primitives have been registered as "prefabs" within the _ASN.1+_ package. Users wanting unusual or non-standard registrations (e.g.: `[]rune`) may register such configurations at their own discretion using the `RegisterAdapter` generic function.
 
