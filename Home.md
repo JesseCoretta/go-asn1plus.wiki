@@ -727,3 +727,5 @@ fmt.Println(pdu.Hex())
 Significantly larger, proving that the non-default value was recognized as such and encoded normally.
 
 When decoded, the default value will be placed in the destination instance as if it were present in the wire bytes originally.
+
+The _ASN.1+_ package will panic if a registered default value is not writable to the destination (e.g.: when trying to write an `Integer` directly to `int`).
