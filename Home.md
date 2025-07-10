@@ -8,7 +8,7 @@ Welcome. This section of the repository is focused on providing a clear and sens
 
 The _ASN.1+_ package implements a general use ASN.1 compiler, written in pure Go by me ([Jesse Coretta](mailto:jesse.coretta@icloud.com)).
 
-### Highlights
+#### Highlights
 
  - Performant encoding/decoding
  - _Unbelievably_ flexible and accommodating type system
