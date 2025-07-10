@@ -9,15 +9,19 @@ Welcome. This section of the repository is focused on providing a clear and sens
 ### Highlights
 
  - Performant encoding/decoding
- - Unbelievably flexible and accommodating type system
+ - _Unbelievably_ flexible and accommodating type system
  - Full ASN.1 primitive implementation
+ - Default value registration
+ - Choice support (including support for Choice-based interfaces 🥳🎆)
  - SEQUENCE (struct) and SET (slice) support
- - Dirt simple to use
- - Includes many meaningful examples and plenty of reference material
+ - Dirt simple to use, intuitive design
+ - Go documentation contains ~100 meaningful examples, and boatloads of reference material
 
 ### Why did you do this? Are you insane?
 
-That all depends upon who you ask, really. But seriously, hear me out:
+That all depends upon who you ask.
+
+But seriously, hear me out:
 
 I have long since been disappointed at the ASN.1 offerings in the Go community. Its true, the `crypto` package has some underlying ASN.1 that is well-maintained, and of course we have the "`encoding/asn1`" package in the standard library.  But these are very narrow in focus, and don't really aim to implement ITU-T X.680 (et al) as a whole.  Even worse, the Go developer team has essentially disavowed ownership of the "`encoding/asn1`" package, meaning no new features will ever be added.
 
@@ -26,7 +30,7 @@ Branching out into the 3rd party arena was a real trip. I found a few ASN.1 pack
 Interestingly, one package in particular ("`logicalis/asn1`") was actually on one of Google's GoDoc servers and was _somehow_ modified in a malicious manner. When the documented "main example" was copied and executed by an unsuspecting individual, the code resulted in the transmission of ones `$ENV` variables to a Russian host.  So, "`logicalis/asn1`" was out. Not sure if the author had anything to do with it, but I was still weary of continuing. More to the point, like the others, it didn't do what I needed.
 
 > [!NOTE]
-> I reported the malicious "`logicalis/asn1`" code to Go's security team, who promptly found and eliminated the malicious package
+> I reported the malicious "`logicalis/asn1`" GoDoc-hosted code to Go's security team, who promptly found and eliminated the malicious package
 
 With no avenues left to explore in Go land, I picked up every ITU-T X.Series 68N/69N document I could find and I began implementing as much as I possibly could. And then _ASN.1+_ was born.
 
@@ -36,13 +40,13 @@ I'm not crazy. <sub>Í̶͙͓́'̸̨̘̃̓m̶̻̓ ̸̱̂̀ͅ<sup>N̸͍̔Ó̵̳T
 
 ## Type System
 
-The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for native Go types.
+The type system is one of the defining characteristics of the _ASN.1+_ package. It is designed to accommodate type aliasing and includes extensible support for "binding to" native Go types.
 
 ### Adapters
 
-Adapters serve to bind defined types with Go native types, such as with `ObjectIdentifier` and `string`. This means that a SEQUENCE, such as:
+Adapters serve to bind ASN.1 primitive types with Go native types, such as with `ObjectIdentifier` and `string`. This means that a SEQUENCE, such as:
 
-```
+```go
 type Sequence struct {
 	Field0 string
 	Field1 int
@@ -52,7 +56,7 @@ type Sequence struct {
 ... can (and will) be treated the same as:
 
 
-```
+```go
 type Sequence struct {
 	Field0 UTF8String
 	Field1 Integer
@@ -63,7 +67,7 @@ The phrase "treated the same" means they will produce identical encodings and un
 
 Struct tags are critical for situations in which the assumed default for a type is not the desired type. In the first example, "Field0" is a string -- without tagged instructions, the compiler defers to the default "`utf8`" encoding. If, for instance, "`PrintableString`" was the desired encoding, the type definition would be rewritten as:
 
-```
+```go
 type Sequence struct {
 	Field0 string `asn1:"printable"`
 	Field1 int
@@ -72,13 +76,130 @@ type Sequence struct {
 
 The encoder sees the string encoding flag "`printable`" and defers to the mechanics implemented for the `PrintableString` type.
 
-Only a few combinations of native Go types and _ASN.1+_ primitives have been registered. Users wanting unusual or non-standard registrations (e.g.: `[]rune`) may register such configurations at their own discretion using the `RegisterAdapter` generic function.
+A few dozen combinations of native Go types and _ASN.1+_ primitives have been registered as "prefabs" within the _ASN.1+_ package. Users wanting unusual or non-standard registrations (e.g.: `[]rune`) may register such configurations at their own discretion using the `RegisterAdapter` generic function.
+
+At the time of this writing, the following represents the complete adapter registration collection:
+
+|   ⓘ  | ASN.1 Type         | Go Type         | Keywords (struct or Options tags)                 |
+| :---- | :----------------- | :-------------- | :------------------------------------------------ |
+| 🟥    | `Integer`          | `int`           | `int\|integer`                                    |
+| 🟥    | `Integer`          | `*big.Int`      | `int\|integer`                                    |
+|       | `Enumerated`       | `int`           | `enum\|enumerated`                                |
+|       | `Real`             | `float64`       | `real2`                                           |
+|       | `Real`             | `float64`       | `real8`                                           |
+| 🟥    | `Real`             | `float64`       | `real\|real10`                                    |
+|       | `Real`             | `float64`       | `real16`                                          |
+|       | `Real`             | `*big.Float`    | `real2`                                           |
+|       | `Real`             | `*big.Float`    | `real8`                                           |
+| 🟥    | `Real`             | `*big.Float`    | `real\|real10`                                    |
+|       | `Real`             | `*big.Float`    | `real16`                                          |
+|       | `ObjectIdentifier` | `string`        | `oid\|objectidentifier\|object-identifier`        |
+|       | `RelativeOID`      | `string`        | `reloid\|relativeoid\|relative-oid`               |
+|       | `ObjectDescriptor` | `string`        | `descriptor\|objectdescriptor\|object-descriptor` |
+| 🟥    | `Boolean`          | `bool`          | `bool\|boolean`                                   |
+|       | `GeneralizedTime`  | `time.Time`     | `gt\|generalizedtime\|generalized-time`           |
+|       | `GeneralizedTime`  | `string`        | `gt\|generalizedtime\|generalized-time`           |
+| 🟨    | `UTCTime`          | `time.Time`     | `utc\|utctime\|utc-time`                          |
+| 🟨    | `UTCTime`          | `string`        | `utc\|utctime\|utc-time`                          |
+|       | `Date`             | `time.Time`     | `date`                                            |
+|       | `Date`             | `string`        | `date`                                            |
+|       | `DateTime`         | `time.Time`     | `datetime\|date-time`                             |
+|       | `DateTime`         | `string`        | `datetime\|date-time`                             |
+|       | `TimeOfDay`        | `time.Time`     | `timeofday\|time-of-day`                          |
+|       | `TimeOfDay`        | `string`        | `timeofday\|time-of-day`                          |
+|       | `Time`             | `time.Time`     | `time`                                            |
+|       | `Time`             | `string`        | `time`                                            |
+|       | `Duration`         | `string`        | `duration`                                        |
+| 🟥    | `Duration`         | `time.Duration` | `duration`                                        |
+|       | `Duration`         | `int64`         | `duration`                                        |
+| 🟥    | `UTF8String`       | `string`        | `utf8\|utf8string`                                |
+|       | `NumericString`    | `string`        | `numeric\|numericstring`                          |
+|       | `PrintableString`  | `string`        | `printable\|printablestring`                      |
+|       | `Visible`          | `string`        | `visible\|visiblestring`                          |
+|       | `OctetString`      | `string`        | `octet\|octetstring`                              |
+|       | `OctetString`      | `[]byte`        | `octet\|octetstring`                              |
+|       | `IA5String`        | `string`        | `ia5\|ia5string`                                  |
+|       | `BMPString`        | `string`        | `bmp\|bmpstring`                                  |
+|       | `UniversalString`  | `string`        | `universal\|universalstring`                      |
+|       | `BitString`        | `[]byte`        | `bit\|bitstring`                                  |
+| 🟨    | `GraphicString`    | `string`        | `graphic\|graphicstring`                          |
+| 🟨    | `GeneralString`    | `string`        | `general\|generalstring`                          |
+| 🟨    | `VideotexString`   | `string`        | `videotex\|videotexstring`                        |
+| 🟨    | `T61String`        | `string`        | `t61\|teletex\|t61string\|teletexstring`          |
+
+|  ⓘ  | Meaning                        |
+| :--: | :----------------------------- |
+| 🟥   | Go Type Adapter default        | 
+| 🟨   | ASN.1 Type deprecated          |
+
+An adapter's default (🟥) is defined by its Go type -- _not_ its ASN.1 primitive. This means that if more than one ASN.1 primitive supports the Go `int` type (such as the case with `Integer` and `Enumerated`), only ***one*** of those primitives can claim "default" status.
+
+Keeping with that example, and given that `Integer` claims said default `int` status, in cases where `Enumerated` is being expressed as an `int` it is necessary to declare the `enum` tag/keyword. This can happen in two different ways.
+
+First, by struct tags if the `Enumerated` value is to be written to an `int` field:
+
+```go
+type MySequence struct {
+      FieldX int `asn1:"enum"`
+}
+```
+
+And second, for situations where the `Enumerated` is a top-level value (i.e.: not a field value), use `Options.Identifier`:
+
+```go
+opts := &Options{Identifier:"enum"} // with or without &, doesn't matter
+var e int = 3
+pkt, err := Marshal(e, With(opts))
+...
+```
+
+In either case, it is also necessary for this information to be made available to the `Unmarshal` branch.
+
+To see the current state of the underlying adapter registry, one can iterate a call to `ListAdapters`:
+
+```go
+for idx, adapter := range ListAdapters() {
+        fmt.Printf("Adapter %d:\n", idx)
+        if adapter.Keyword == "" {
+                fmt.Printf("\tGo Type:%s -- DEFAULT --\n", adapter.GoType)
+        } else {
+                fmt.Printf("\tGo Type:%s\n", adapter.GoType)
+                fmt.Printf("\tKeyword:%s\n", adapter.Keyword)
+        }
+        fmt.Printf("\tPrimitive:%s\n", adapter.Primitive)
+}
+
+// Output:
+
+Adapter 0:
+	Go Type:string
+	Keyword:octet
+	Primitive:asn1plus.textCodec[github.com/JesseCoretta/go-asn1plus.OctetString]
+Adapter 1:
+	Go Type:string
+	Keyword:ia5
+	Primitive:asn1plus.textCodec[github.com/JesseCoretta/go-asn1plus.IA5String]
+
+// ... omitted for brevity
+
+Adapter 85:
+	Go Type:time.Duration -- DEFAULT --
+	Primitive:asn1plus.durationCodec[github.com/JesseCoretta/go-asn1plus.Duration]
+Adapter 86:
+	Go Type:bool -- DEFAULT --
+	Primitive:asn1plus.booleanCodec[github.com/JesseCoretta/go-asn1plus.Boolean]
+Adapter 87:
+	Go Type:string -- DEFAULT --
+	Primitive:asn1plus.textCodec[github.com/JesseCoretta/go-asn1plus.UTF8String]
+```
+
+Inclusion of the package-defined "prefabs" can be skipped completely via the `go` executable using the `-tags asn1_no_adapter_pf` build tag statement at build/run time.
 
 ### Type Definition
 
 Sometimes, it may be desirable to create your own type based on one of the provided ASN.1 primitives, e.g.:
 
-```
+```go
 type MyString UTF8String
 ```
 
@@ -88,7 +209,7 @@ The alias registration system in _ASN.1+_ stores every registered `Primitive` ty
 
 Keeping with the above example, registration is as easy as:
 
-```
+```go
 RegisterText[MyString](
    tag, // likely TagUTF8String (12)
    0,   // User opted for NO codec constraint runs
@@ -105,13 +226,13 @@ _ASN.1+_ implements a powerful constraints system, allowing the constraining of 
 
 Each type constructor in the _ASN.1+_ package -- for example `NewOctetString` -- allows the inclusion of constraint functions which match the signature:
 
-```
+```go
 type Constraint[T any] func(T) error
 ```
 
 For example:
 
-```
+```go
 var octetStringConstraint Constraint[OctetString] = func(o OctetString) (err error) {
 	for i := 0; i < len([]rune(string(o))); i++ {
 		// ... your code here ... //
@@ -127,7 +248,7 @@ oct, err := NewOctetString(myValue, octetStringConstraint, ... others if needed 
 
 Constraints can also be used in an ad-hoc manner. For instance:
 
-```
+```go
 // Define bounds for the size: between 5 and 10.
 min, _ := NewInteger(5)
 max, _ := NewInteger(10)
@@ -165,7 +286,7 @@ invalid: size 4 is out of bounds [5, 10]
 
 Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations. Consider the built-in `UniversalString` registration (see the bottom of `us.go`):
 
-```
+```go
 RegisterTextAlias[UniversalString](TagUniversalString,
         UniversalStringConstraintPhase, // constrain during decoding only
         universalStringDecoderVerify,   // unrelated
@@ -180,7 +301,7 @@ RegisterTextAlias[UniversalString](TagUniversalString,
 
 Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
 
-```
+```go
 // Prohibit use of any digit characters
 digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
         func(o OctetString) (err error) {
@@ -208,7 +329,7 @@ caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
 
 What one can do is register the above constraints in a single group. Here, we call it "`octetStringConstraints`":
 
-```
+```go
 RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetString]{
         digitConstraint,
         caseConstraint,
@@ -217,7 +338,7 @@ RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetStr
 
 Now we can define our SEQUENCE which utilizes the Constraint:
 
-```
+```go
 type MySequence struct {
         Name  PrintableString
         Badge OctetString `asn1:"constraint:octetStringConstraints"`
@@ -236,7 +357,7 @@ The built-in types, such as `UTF8String`, `Real` and `ObjectIdentifier` only exe
 
 For example, for `UTF8String`, set the appropriate phase variable before runtime begins.
 
-```
+```go
 UTF8StringConstraintPhase = CodecConstraintEncoding
 //... your Marshal calls ensue ...
 ```
@@ -248,7 +369,7 @@ In doing the above, the _decoding_ process shall not execute (potentially costly
 
 This behavior is also achievable for SEQUENCE fields in an ad-hoc manner. Consider the following redesign of the above `MySequence` definition:
 
-```
+```go
 type MySequence struct {
         Name  PrintableString
         Badge OctetString `asn1:"constraint:^octetStringConstraints"`
@@ -261,7 +382,7 @@ The circumflex accent (`^`) tells the codec layer to only execute the named cons
 
 Encoding and decoding of data in _ASN.1+_ is easy.
 
-```
+```go
 pdu, err := Marshal(someVar, With(DER)) // Distinguished Encoding Rules
 ...
 
@@ -272,7 +393,7 @@ err = Unmarshal(pdu, &dest)
 
 In certain cases, it may be desirable to encode a value under certain specifications. For example, often it is necessary to use the `APPLICATION` ASN.1 class instead of the default `UNIVERSAL`:
 
-```
+```go
 opts := &Options{}
 opts.SetClass(ClassApplication)
 
@@ -286,14 +407,14 @@ err = Unmarshal(pdu, &dest, opts)
 
 Following the encoding process -- and ostensibly prior to decoding -- users may examine the hexadecimal ASN.1 bytes found within the `PDU`:
 
-```
+```go
 fmt.Printf("%s Packet hex: %s\n", pdu.Type(), pdu.Hex())
 DER Packet hex: 0A 08 AB1BC7163FAE8810BD0EFEE01
 ```
 
 For a more in-depth look, one may prepare an `io.Writer`, feed the pointer to a call of `pdu.Dump`, then read the `io.Writer`:
 
-```
+```go
 var bld strings.Builder // or bytes.Buffer, et al...
 pdu.Dump(&bld)
 fmt.Printf("%s\n", bld.String())
@@ -305,7 +426,7 @@ The _ASN.1+_ package offers a slick ASN.1 CHOICE implementation that is easy to 
 
 First, there is a basic interface wrapper type known simply as `Choice` which encapsulates an `any`.
 
-```
+```go
 type Choice interface {
 	Value() any
 }
@@ -313,14 +434,14 @@ type Choice interface {
 
 Instances of this type can be created using the `NewChoices` package-level function. An optional context specific tag, e.g.: `[3]`, can be passed as an integer when the set of `Choices` in question contains more than one alternative of a single type (which would otherwise result in ambiguous selection issues).
 
-```
+```go
 ch := NewChoice(OctetString("hello")) // no context tagging
 ch := NewChoice(OctetString("hello"), 3) // context tag [3]
 ```
 
 The `Choice` type is intended to be present anywhere an ASN.1 CHOICE is to be made. For example, as a SEQUENCE (struct) field:
 
-```
+```go
 type MySequence struct {
 	Field0 OctetString
 	Field1 Choice `asn1:"choices:myChoices"`
@@ -335,7 +456,7 @@ Consider the above `MySequence` example. "Field1" expects a `Choice`, and that `
 
 To create that `Choices` instance, one uses the `Choices.Register` method likely within an `init()` definition:
 
-```
+```go
 ch := NewChoices()
 // A simple Choices instance with no duplicate types
 ch.Register(nil, Real{})
@@ -351,7 +472,7 @@ After this point, it is not necessary to keep the original `Choices` instance. I
 
 Given the above `MySequence` example, lets assume an `ObjectIdentifier` was selected:
 
-```
+```go
 // Transmitter code
 
 oid, _ := NewObjectIdentifier(1,3,6,1,4,1,56521)
@@ -371,7 +492,7 @@ The receiver instance of `MySequence` should contain the same values as those th
 
 But how will this work in cases where, for example, more than one choice alternative is the same type? For example, `EmbeddedPDV`:
 
-```
+```asn1
 EmbeddedPDV ::= [UNIVERSAL 11] IMPLICIT SEQUENCE {
 identification CHOICE {
     syntaxes SEQUENCE {
@@ -389,7 +510,7 @@ identification CHOICE {
 
 Its quite simple -- they should be context tagged during registration:
 
-```
+```go
 ch := NewChoices()
 o := &Options{}
 ch.Register(nil, Syntaxes{}, 		o.SetTag(0))
@@ -405,7 +526,7 @@ RegisterChoices("identification", ch)
 
 And, as you might expect, the `EmbeddedPDV` definition includes the list of choice alternatives:
 
-```
+```go
 type EmbeddedPDV struct {
         Identification      Choice           `asn1:"choices:identification"`
         DataValueDescriptor ObjectDescriptor `asn1:"optional"`
@@ -415,7 +536,7 @@ type EmbeddedPDV struct {
 
 But what if the `Choice` is an interface? Consider an implementation of RFC4515 (LDAP Search Filters):
 
-```
+```go
 type Filter interface {
 	// ... common methods ...
 }
@@ -454,7 +575,7 @@ Normally, use of an interface would result in a codec error, given that the pack
 
 To solve this problem, we utilize the `Choices.Register` method again, but this type we fill in the first parameter with something other than a bare nil.
 
-```
+```go
 ch := NewChoices()
 o := &Options{}
 
@@ -476,7 +597,7 @@ The `encoding/asn1` package only allows the most basic defaults, such as BOOLEAN
 
 Similar to the ASN.1 CHOICE system in _ASN.1+_, the defaults system is a central name/type associative registry. It is extremely easy to use:
 
-```
+```go
 def := PrintableString("this is the default")
 RegisterDefaultValue("myPS", def)
 
@@ -502,7 +623,7 @@ Nice and short. The encoder realized that the value present was identical to the
 
 Now let's repeat, but this time with a non-default value.
 
-```
+```go
 my.Field2 = PrintableString("not a default")
 pdu, err := Marshal(my)
 if err != nil { panic(err) }
