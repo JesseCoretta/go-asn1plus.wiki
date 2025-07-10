@@ -6,6 +6,8 @@ Welcome. This section of the repository is focused on providing a clear and sens
 
 ## About ASN.1+
 
+The _ASN.1+_ package implements a general use ASN.1 compiler, written in pure Go by me ([Jesse Coretta](mailto:jesse.coretta@icloud.com)).
+
 ### Highlights
 
  - Performant encoding/decoding
@@ -15,7 +17,7 @@ Welcome. This section of the repository is focused on providing a clear and sens
  - Choice support (including support for Choice-based interfaces 🥳🎆)
  - SEQUENCE (struct) and SET (slice) support
  - Dirt simple to use, intuitive design
- - Go documentation contains ~100 meaningful examples, and boatloads of reference material
+ - [Go pkgsite documentation](https://pkg.go.dev/github.com/JesseCoretta/go-asn1plus) contains ~100 meaningful examples, and boatloads of reference material
 
 ### Why did you do this? Are you insane?
 
@@ -49,11 +51,12 @@ Twenty six (26) ASN.1 primitives are implemented in this package, and are ready 
 | Text               | Number          | Temporal          | Misc.              |
 | :----------------- | :-------------- | :---------------- | :----------------- |
 | `BMPString`        | `Enumerated`    | `Date`            | `BitString`        |
-| `GeneralString`*   | `Integer`       | `Time`            | `Boolean`          |
-| `GraphicString`*   | `Real`          | `DateTime`        | `Duration`         |
-| `IA5String`        |                 | `TimeOfDay`       | `ObjectDescriptor` |
-| `NumericString`    |                 | `GeneralizedTime` | `ObjectIdentifier` |
-| `OctetString`      |                 | `UTCTime`*        | `RelativeOID`      |
+| `GeneralString`*   | `Integer`       | `DateTime`        | `Boolean`          |
+| `GraphicString`*   | `Real`          | `GeneralizedTime` | `Duration`         |
+| `IA5String`        |                 | `Time`            | `ObjectIdentifier` |
+| `NumericString`    |                 | `TimeOfDay`       | `RelativeOID`      |
+| `ObjectDescriptor` |                 | `UTCTime`*        |                    |
+| `OctetString`      |                 |                   |                    |
 | `PrintableString`  |                 |                   |                    |
 | `T61String`*       |                 |                   |                    |
 | `UniversalString`  |                 |                   |                    |
@@ -62,6 +65,72 @@ Twenty six (26) ASN.1 primitives are implemented in this package, and are ready 
 | `VisibleString`    |                 |                   |                    |
 
 *<sup> - deprecated/obsolete</sup>
+
+All primitives implement the `Primitive` interface type:
+
+```go
+type Primitive interface {
+        Tag() int
+        String() string
+        IsPrimitive() bool // always true, marker method
+}
+```
+
+#### Text Primitives
+
+In the parent section, there was mention of thirteen (13) _Text_ primitives. These all implement the `TextLike` interface:
+
+```go
+type TextLike interface{ ~string | ~[]byte }
+```
+
+In other words, all of these text-based types are based upon native Go `string` or `[]byte` instances. While they _can_ be populated manually without use of a constructor, e.g.:
+
+```go
+oct := OctetString(`testing123`)      // []byte based
+prt := PrintableString(`testing456`)  // string based
+```
+
+... in certain cases -- namely those involving `UniversalString` (which uses UCS-4) and `BMPString` (which uses UTF-16) -- this may cause problems "down the road". With these types, single characters are expressed using multiple bytes in big endian.  Even if, for example, a single byte represented the ASCII letter `'a'`, the storage of this character always occupies 2 bytes for `BMPString` and 4 bytes for `UniversalString`.  
+
+For this reason, use of the type-dedicated constructor, e.g.: `NewUniversalString`, is _always advised_. It is both _easier_ and _safer_. Use of a constructor also allows for the use of constraints, wherever needed.
+
+#### Number Primitives
+
+In the parent section, there was mention of three (3) _Number_ primitives. These do not implement any dedicated "numerical" interface, rather they only implement the all-encompassing `Primitive` interface.
+
+The `Integer` type is an unbounded integer type implemented as a struct containing private instances of `int64`, `bool` and `*big.Int`. If, and ***only if***, the effective number overflows int64, the `*big.Int` value will be used.
+
+The `Enumerated` type is based upon Go's native `int` type. It does not extend from `Integer`, however it uses the same underlying integer codec logic for efficiency reasons.
+
+The `Real` type is an IEEE-754 compliant struct-based implementation of the ASN.1 REAL type, and contains a mantissa (`Integer`), a base (`int`) and an exponent (`int`). This type supports base values of 2, 8, 10 and 16, with base 10 being the default. This type can output instances of `float64` and `*big.Float`, and can effectively represent ASN.1 `PLUS-INFINITY` and `MINUS-INFINITY` value states.
+
+#### Temporal Primitives
+
+In the parent section, there was mention of six (6) _Temporal_ primitives. These all implement the `Temporal` interface:
+
+```go
+type Temporal interface {
+        Cast() time.Time
+        String() string
+        Eq(Temporal) bool
+        Ne(Temporal) bool
+        Gt(Temporal) bool
+        Ge(Temporal) bool
+        Lt(Temporal) bool
+        Le(Temporal) bool
+}
+```
+
+These primitives all, ultimately, extend from Go's `time.Time` type. The underlying instance of `time.Time` can always be accessed via the `Cast` method. Equality and ordering checks can be conducted using the `Eq`, `Ne`, `Gt`, `Ge`, `Lt` and `Le` methods.
+
+The string representation of each `Temporal` type varies. For example, `TimeOfDay.String()` will return `HH:MM:SS`, while `Date.String()` will return `YYYY-MM-DD`. The `Time` type (from which all other `Temporal` types extend directly) is a sort of catch-all and is rather inefficient. Its use is not recommended, and is intended solely for circumstances in which the particular "time format" desired is not known in advance, or is prone to change based on usage.
+
+Note that the `Duration` type _does not_ implement the `Temporal` interface. Although admittedly "time related", `Duration` is quite different from all of the other `Temporal` types in that it only describes a duration of time, as opposed to a specific date and/or time of day.
+
+#### Miscellaneous Primitives
+
+TODO
 
 ### Adapters
 
@@ -233,7 +302,7 @@ The alias registration system in _ASN.1+_ stores every registered `Primitive` ty
 Keeping with the above example, registration is as easy as:
 
 ```go
-RegisterText[MyString](
+RegisterTextAlias[MyString](
    tag, // likely TagUTF8String (12)
    0,   // User opted for NO codec constraint runs
    nil, // DecodeVerifier closure (custom decoder verifier, nil performs no special handling)
