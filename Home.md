@@ -517,7 +517,7 @@ As of the time of this writing, the following struct tags can be used for variou
 | `optional`      | parameter only, no value                     | Whether an error relating to an empty value is ignored             |
 | `default`       | `default:[:]` + int, bool, string or keyword | `::<keyword>` relates to a `RegisterDefaultValue` entry            |
 | `components-of` | parameter only, no value                     | ASN.1 sequence embedding; anonymous field required                 |
-| `choices`       | `choices` + registered choices keyword       | See `RegisterTaggedConstraint` and `RegisterTaggedConstraintGroup` |
+| `choices`       | `choices` + registered choices keyword       | See `RegisterChoices`                                              |
 | `automatic`     | parameter only, no value                     | Whether to impose automatic tagging                                |
 | `set\|sequence` | parameter only, no value                     | Treat the value as a `SET` or `SEQUENCE` respectively              |
 | `indefinite`    | parameter only, no value                     | Value is known to be of an `INDEFINITE` length                     |
