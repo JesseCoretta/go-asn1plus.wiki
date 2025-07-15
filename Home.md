@@ -483,7 +483,9 @@ err = Unmarshal(pdu, &dest)
 ...
 ```
 
-In certain cases, it may be desirable to encode a value under certain specifications. For example, often it is necessary to use the `APPLICATION` ASN.1 class instead of the default `UNIVERSAL`:
+### Options
+
+In certain cases, it may be desirable to encode a value under certain specifications. For example, often it is necessary to use the `APPLICATION` ASN.1 class instead of the default `UNIVERSAL`. To do this for a top-level object, use the `*Options` type:
 
 ```go
 opts := &Options{}
@@ -496,6 +498,33 @@ var dest whateverType
 err = Unmarshal(pdu, &dest, opts)
 ...
 ```
+
+For cases where a value is a field in a SEQUENCE, struct tags can accomplish much the same thing:
+
+```go
+type MySequence struct {
+     FieldX OctetString `asn1:"application"`
+}
+```
+
+As of the time of this writing, the following struct tags can be used for various codec operations. In most cases, the tags equate to a specific field within `Options` that may be modified.
+
+|  Parameter      | Syntax                                       | Notes                                                              |
+| :-------------- | :------------------------------------------- | :----------------------------------------------------------------- |
+| `class`         | no parameter, value only                     | `application\|context-specific\|private`                           |
+| `tag`           | `tag:` + any unsigned integer                | Unless class is overridden, `CONTEXT SPECIFIC` is imposed          |
+| `explicit`      | parameter only, no value                     | Whether `tag:` is used to wrap value                               |
+| `optional`      | parameter only, no value                     | Whether an error relating to an empty value is ignored             |
+| `default`       | `default:[:]` + int, bool, string or keyword | `::<keyword>` relates to a `RegisterDefaultValue` entry            |
+| `components-of` | parameter only, no value                     | ASN.1 sequence embedding; anonymous field required                 |
+| `choices`       | `choices` + registered choices keyword       | See `RegisterTaggedConstraint` and `RegisterTaggedConstraintGroup` |
+| `automatic`     | parameter only, no value                     | Whether to impose automatic tagging                                |
+| `set\|sequence` | parameter only, no value                     | Treat the value as a `SET` or `SEQUENCE` respectively              |
+| `indefinite`    | parameter only, no value                     | Value is known to be of an `INDEFINITE` length                     |
+| `constraints`   | `constraints:` + `[]string{...}`             | Zero or more `RegisterTaggedConstraint[Group]` entries             |
+| `identifier`    | no parameter, value only                     | See [Adapters](#Adapters) for complete list of valid identifiers   |
+
+### Packet Analysis
 
 Following the encoding process -- and ostensibly prior to decoding -- users may examine the hexadecimal ASN.1 bytes found within the `PDU`:
 
