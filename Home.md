@@ -341,39 +341,34 @@ oct, err := NewOctetString(myValue, octetStringConstraint, ... others if needed 
 Constraints can also be used in an ad-hoc manner. For instance:
 
 ```go
-// Define bounds for the size: between 5 and 10.
-min, _ := NewInteger(5)
-max, _ := NewInteger(10)
+// Define lower and upper bounds for the size constraint.
+lower, _ := NewInteger(1)
+upper, _ := NewInteger(3)
 
-// Create a SizeConstraint for any Lengthy type.
-sizeConstraint := SizeConstraint[Lengthy](min, max)
+// Create a SizeConstraint for types that implement Lengthy.
+constraint := SizeConstraint[exampleSeqOf](lower, upper)
 
-// Lift that constraint so it applies to OctetString.
-// The conversion simply treats an OctetString as a Lengthy (since it implements Len()).
-liftedConstraint := LiftConstraint(func(o OctetString) Lengthy { return o }, sizeConstraint)
+// Define two sequences using the unexported type "sequence".
+validSeq := exampleSeqOf{"a", "b"}             // length 2 -- PASS
+invalidSeq := exampleSeqOf{"a", "b", "c", "d"} // length 4 -- FAIL
 
-// Create two OctetStrings.
-valid := OctetString("123456") // length 6, valid.
-invalid := OctetString("1234") // length 4, invalid.
-
-// Validate the valid value.
-if err := liftedConstraint(valid); err != nil {
-	fmt.Println("valid:", err)
+// Test the valid sequence.
+if err := constraint(validSeq); err != nil {
+        fmt.Println(err)
 } else {
-	fmt.Println("valid: ok")
+        fmt.Println("validSeq OK")
 }
 
-// Validate the invalid value.
-if err := liftedConstraint(invalid); err != nil {
-	fmt.Println("invalid:", err)
+// Test the invalid sequence.
+if err := constraint(invalidSeq); err != nil {
+        fmt.Println(err)
 } else {
-	fmt.Println("invalid: ok")
+        fmt.Println("invalidSeq OK")
 }
 
-Output:
-
-valid: ok
-invalid: size 4 is out of bounds [5, 10]
+// Output:
+// validSeq OK
+// CONSTRAINT VIOLATION: size 4 is out of bounds [1, 3]
 ```
 
 Constraints can also be used during type alias registration, and will result in automatic execution during subsequent codec operations. Consider the built-in `UniversalString` registration (see the bottom of `us.go`):
