@@ -507,6 +507,20 @@ type MySequence struct {
 }
 ```
 
+For complex cases, typically involving large "nested" structures in which the use of struct tags may not be possible, it may be desirable to pre-register fixed options so that the codec subsystem will automatically invoke the correct settings based on type alone.  Generally it is best to register such defaults within an `init() { ... }` instance.
+
+```go
+func init() {
+        o := &Options{...desired settings...}
+        RegisterOverrideOptions(MyCustomType{}, o)
+}
+
+// ... elsewhere in your code ...
+
+my := MyCustomType{...values...}
+pkt, err := Marshal(my) // options will be looked-up in registry per type
+```
+
 As of the time of this writing, the following struct tags can be used for various codec operations. In most cases, the tags equate to a specific field within `Options` that may be modified.
 
 |  Parameter      | Syntax                                       | Notes                                                              |
@@ -517,7 +531,9 @@ As of the time of this writing, the following struct tags can be used for variou
 | `optional`      | parameter only, no value                     | Whether an error relating to an empty value is ignored             |
 | `default`       | `default:[:]` + int, bool, string or keyword | `::<keyword>` relates to a `RegisterDefaultValue` entry            |
 | `components-of` | parameter only, no value                     | ASN.1 sequence embedding; anonymous field required                 |
-| `choices`       | `choices` + registered choices keyword       | See `RegisterChoices`                                              |
+| `choices`       | `choices:` + registered choices keyword      | See `RegisterChoices`                                              |
+| `...`           | parameter only, no value                     | Extensions preserved as `TLV` slices (`[]TLV`)                     |
+| `absent`        | parameter only, no value                     | Whether the field value must be nil; pointer types only            |
 | `automatic`     | parameter only, no value                     | Whether to impose automatic tagging                                |
 | `set\|sequence` | parameter only, no value                     | Treat the value as a `SET` or `SEQUENCE` respectively              |
 | `indefinite`    | parameter only, no value                     | Value is known to be of an `INDEFINITE` length                     |
@@ -549,7 +565,8 @@ First, there is a basic interface wrapper type known simply as `Choice` which en
 
 ```go
 type Choice interface {
-	Value() any
+	Value() any // access the actual value
+        Tag() int   // access the choice context tag (-1 if unused)
 }
 ```
 
