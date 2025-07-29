@@ -32,7 +32,7 @@ Branching out into the 3rd party arena was a real trip. I found a few ASN.1 pack
 Interestingly, one package in particular ("`logicalis/asn1`") was actually on one of Google's GoDoc servers and was _somehow_ modified in a malicious manner. When the documented "main example" was copied and executed by an unsuspecting individual, the code resulted in the transmission of ones `$ENV` variables to a Russian host.  So, "`logicalis/asn1`" was out. Not sure if the author had anything to do with it, but I was still weary of continuing. More to the point, like the others, it didn't do what I needed.
 
 > [!NOTE]
-> I reported the malicious "`logicalis/asn1`" GoDoc-hosted code to Go's security team, who promptly found and eliminated the malicious package
+> I reported the malicious "`logicalis/asn1`" GoDoc-hosted code to Go's security team, who promptly found and eliminated it from their server.
 
 With no avenues left to explore in Go land, I picked up every ITU-T X.Series 68N/69N document I could find and I began implementing as much as I possibly could. And then _ASN.1+_ was born.
 
@@ -394,9 +394,9 @@ RegisterTextAlias[UniversalString](TagUniversalString,
 Constraints can even be referenced, whether individually or as a group, via the `constraint` struct tag. Consider the following Constraints:
 
 ```go
-// Prohibit use of any digit characters
-digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
-        func(o OctetString) (err error) {
+        // Prohibit use of any digit characters
+        digitConstraint := func(x any) (err error) {
+                o, _ := x.(UniversalString)
                 for i := 0; i < len(o); i++ {
                         if '0' <= rune(o[i]) && rune(o[i]) <= '9' {
                                 err = fmt.Errorf("Constraint violation: policy prohibits digits")
@@ -404,11 +404,11 @@ digitConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
                         }
                 }
                 return
-        })
+        }
 
-// Prohibit any lower-case ASCII letters
-caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
-        func(o OctetString) (err error) {
+        // Prohibit any lower-case ASCII letters
+        caseConstraint := func(x any) (err error) {
+                o, _ := x.(UniversalString)
                 for i := 0; i < len(o); i++ {
                         if 'a' <= rune(o[i]) && rune(o[i]) <= 'z' {
                                 err = fmt.Errorf("Constraint violation: policy prohibits lower-case ASCII")
@@ -416,13 +416,13 @@ caseConstraint := LiftConstraint(func(o OctetString) OctetString { return o },
                         }
                 }
                 return
-        })
+        }
 ```
 
 What one can do is register the above constraints in a single group. Here, we call it "`octetStringConstraints`":
 
 ```go
-RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup[OctetString]{
+RegisterTaggedConstraintGroup("octetStringConstraints", ConstraintGroup{
         digitConstraint,
         caseConstraint,
 })
