@@ -560,8 +560,8 @@ First, there is a basic interface wrapper type known simply as `Choice` which en
 
 ```go
 type Choice interface {
-	Value() any // access the actual value
-        Tag() int   // access the choice context tag (-1 if unused)
+    Value() any // access the actual value
+    Tag() int   // access the choice context tag (-1 if unused)
 }
 ```
 
