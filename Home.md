@@ -212,7 +212,7 @@ At the time of this writing, the following represents the complete adapter regis
 |       | `OctetString`      | `[]byte`        | `octet\|octetstring`                              |
 |       | `IA5String`        | `string`        | `ia5\|ia5string`                                  |
 |       | `BMPString`        | `string`        | `bmp\|bmpstring`                                  |
-|       | `UniversalString`  | `string`        | `universal\|universalstring`                      |
+|       | `UniversalString`  | `string`        | `univ\|universalstring` (**NOT** `UNIVERSAL`)     |
 |       | `BitString`        | `[]byte`        | `bit\|bitstring`                                  |
 | 🟨    | `GraphicString`    | `string`        | `graphic\|graphicstring`                          |
 | 🟨    | `GeneralString`    | `string`        | `general\|generalstring`                          |
